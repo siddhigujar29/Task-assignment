@@ -1,0 +1,22 @@
+.role-box {
+  position: relative;
+}
+
+.role-tag {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #e0e7ff;
+  color: #1e40af;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.role-hint {
+  font-size: 0.76rem;
+  color: #64748b;
+  margin: -4px 0 12px;
+}
