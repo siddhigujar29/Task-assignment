@@ -165,23 +165,7 @@ function SignUp() {
               </div>
             </div>
 
-            <div className="input-group">
-              <label htmlFor="signup-role">Role</label>
-              <div className="role-box">
-                <input
-                  id="signup-role"
-                  type="text"
-                  className="input-field"
-                  value="User"
-                  readOnly
-                  disabled
-                />
-                <span className="role-tag">Default</span>
-              </div>
-            </div>
-            <p className="role-hint">
-              Default role is User (assigned securely by backend).
-            </p>
+            <input type="hidden" name="role" value="User" />
 
             <button type="submit" className="submit-btn" disabled={loading}>
               {loading ? 'Creating account...' : 'Sign Up'}
