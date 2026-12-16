@@ -13,7 +13,7 @@ import DeleteUser from '../user/DeleteUser'
 import LogoutConfirmModal from '../../components/LogoutConfirmModal'
 import '../../css/Dashboard.css'
 
-const ITEMS_PER_PAGE = 4
+const ITEMS_PER_PAGE = 5
 
 const ICONS = {
   total: 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2zm0-4H7V7h10v2zm-4 8H7v-2h6v2z',
