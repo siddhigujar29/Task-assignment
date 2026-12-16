@@ -7,7 +7,7 @@ function ResetPassword() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
-  const [token, setToken] = useState(searchParams.get('token') || '')
+  const token = searchParams.get('token') || ''
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
@@ -68,23 +68,13 @@ function ResetPassword() {
 
         <div className="auth-form-box">
           <h1>Reset Password</h1>
-          <p className="auth-subtitle">Enter your reset token and new password.</p>
+          <p className="auth-subtitle">Enter your new password below.</p>
 
           {error && <div className="msg-error">{error}</div>}
           {success && <div className="msg-success">{success}</div>}
 
           <form onSubmit={handleSubmit}>
-            <div className="input-group">
-              <label htmlFor="reset-token">Reset Token</label>
-              <input
-                id="reset-token"
-                type="text"
-                className="input-field"
-                placeholder="Paste reset token"
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-              />
-            </div>
+            <input type="hidden" name="token" value={token} />
 
             <div className="input-group">
               <label htmlFor="reset-password">New Password</label>

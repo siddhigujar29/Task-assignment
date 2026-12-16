@@ -58,7 +58,7 @@ function ForgotPassword() {
 
           {resetToken && (
             <div className="msg-success">
-              Dev Reset Token: <code>{resetToken}</code>{' '}
+              Your reset link is ready:{' '}
               <Link to={`/reset-password?token=${encodeURIComponent(resetToken)}`} className="switch-link">
                 Reset Password Now
               </Link>
