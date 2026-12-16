@@ -55,4 +55,9 @@
     align-items: center;
     padding: 12px 14px;
   }
+
+  .pagination-controls {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
 }

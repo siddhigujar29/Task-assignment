@@ -6,26 +6,33 @@ function EditTask({ task, isAdmin, users, onSave, onClose }) {
   const [priority, setPriority] = useState(task.priority)
   const [status, setStatus] = useState(task.status)
   const [dueDate, setDueDate] = useState(task.dueDate)
-  const [owner, setOwner] = useState(task.owner)
+  const [userId, setUserId] = useState(task.userId)
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    setError('')
 
     if (!title.trim() || !dueDate) {
       setError('Please enter a task title and due date.')
       return
     }
 
-    onSave({
-      ...task,
-      title: title.trim(),
-      description: description.trim(),
-      priority,
-      status,
-      dueDate,
-      owner: isAdmin ? owner : task.owner,
-    })
+    setSaving(true)
+    try {
+      await onSave(task.id, {
+        title: title.trim(),
+        description: description.trim(),
+        priority,
+        status,
+        dueDate,
+        userId: isAdmin ? Number(userId) : task.userId,
+      })
+    } catch (err) {
+      setError(err.message || 'Could not update task.')
+      setSaving(false)
+    }
   }
 
   return (
@@ -105,11 +112,11 @@ function EditTask({ task, isAdmin, users, onSave, onClose }) {
                 <label htmlFor="edit-owner">Owner</label>
                 <select
                   id="edit-owner"
-                  value={owner}
-                  onChange={(e) => setOwner(e.target.value)}
+                  value={userId}
+                  onChange={(e) => setUserId(Number(e.target.value))}
                 >
                   {users.map((user) => (
-                    <option key={user.id} value={user.name}>
+                    <option key={user.id} value={user.id}>
                       {user.name}
                     </option>
                   ))}
@@ -119,11 +126,11 @@ function EditTask({ task, isAdmin, users, onSave, onClose }) {
           </div>
 
           <div className="modal-actions">
-            <button type="button" className="secondary-btn" onClick={onClose}>
+            <button type="button" className="secondary-btn" onClick={onClose} disabled={saving}>
               Cancel
             </button>
-            <button type="submit" className="primary-btn">
-              Save Changes
+            <button type="submit" className="primary-btn" disabled={saving}>
+              {saving ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
         </form>

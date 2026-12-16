@@ -118,6 +118,9 @@
     left: -260px;
     top: 0;
     bottom: 0;
+    max-width: 82vw;
+    height: 100dvh;
+    overflow-y: auto;
     z-index: 50;
     transition: left 0.25s ease;
   }

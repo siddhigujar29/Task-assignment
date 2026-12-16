@@ -2,6 +2,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 4px 0 14px;
   font-size: 0.85rem;
 }
@@ -25,6 +27,7 @@
   color: #2563eb;
   font-size: 0.85rem;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
   padding: 0;
 }

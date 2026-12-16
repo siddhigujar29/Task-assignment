@@ -1,31 +1,46 @@
 import { useState } from 'react'
 
-function AddTask({ isAdmin, users, currentUserName, onAdd, onClose }) {
+function getTodayDate() {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function AddTask({ isAdmin, users, currentUserId, onAdd, onClose }) {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState('Medium')
   const [status, setStatus] = useState('To Do')
-  const [dueDate, setDueDate] = useState('')
-  const [owner, setOwner] = useState(currentUserName)
+  const [dueDate, setDueDate] = useState(getTodayDate)
+  const [userId, setUserId] = useState(currentUserId)
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    setError('')
 
     if (!title.trim() || !dueDate) {
       setError('Please enter a task title and due date.')
       return
     }
 
-    onAdd({
-      id: Date.now(),
-      title: title.trim(),
-      description: description.trim(),
-      priority,
-      status,
-      dueDate,
-      owner: isAdmin ? owner : currentUserName,
-    })
+    setSaving(true)
+    try {
+      await onAdd({
+        title: title.trim(),
+        description: description.trim(),
+        priority,
+        status,
+        dueDate,
+        userId: isAdmin ? Number(userId) : currentUserId,
+      })
+    } catch (err) {
+      setError(err.message || 'Could not create task.')
+      setSaving(false)
+    }
   }
 
   return (
@@ -107,11 +122,11 @@ function AddTask({ isAdmin, users, currentUserName, onAdd, onClose }) {
                 <label htmlFor="add-owner">Owner</label>
                 <select
                   id="add-owner"
-                  value={owner}
-                  onChange={(e) => setOwner(e.target.value)}
+                  value={userId}
+                  onChange={(e) => setUserId(Number(e.target.value))}
                 >
                   {users.map((user) => (
-                    <option key={user.id} value={user.name}>
+                    <option key={user.id} value={user.id}>
                       {user.name}
                     </option>
                   ))}
@@ -121,11 +136,11 @@ function AddTask({ isAdmin, users, currentUserName, onAdd, onClose }) {
           </div>
 
           <div className="modal-actions">
-            <button type="button" className="secondary-btn" onClick={onClose}>
+            <button type="button" className="secondary-btn" onClick={onClose} disabled={saving}>
               Cancel
             </button>
-            <button type="submit" className="primary-btn">
-              Create Task
+            <button type="submit" className="primary-btn" disabled={saving}>
+              {saving ? 'Creating...' : 'Create Task'}
             </button>
           </div>
         </form>

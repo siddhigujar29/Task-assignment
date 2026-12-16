@@ -1,8 +1,12 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
 import '../../css/SignUp.css'
 
 function SignUp() {
+  const navigate = useNavigate()
+  const { signUp } = useAuth()
+
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -39,14 +43,26 @@ function SignUp() {
     }
 
     setLoading(true)
-    // API-ready for PHP backend (role 'User' is assigned on the server)
-    await new Promise((resolve) => setTimeout(resolve, 800))
-    setLoading(false)
-    setSuccess('Account created successfully!')
-    setFullName('')
-    setEmail('')
-    setPassword('')
-    setConfirmPassword('')
+    try {
+      const res = await signUp({
+        name: fullName.trim(),
+        email: email.trim(),
+        password,
+        confirm_password: confirmPassword,
+      })
+      setSuccess(res.message || 'Account created successfully!')
+      setFullName('')
+      setEmail('')
+      setPassword('')
+      setConfirmPassword('')
+      setTimeout(() => {
+        navigate('/signin', { state: { message: 'Account created! Please sign in.' } })
+      }, 1000)
+    } catch (err) {
+      setError(err.message || 'Registration failed. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (

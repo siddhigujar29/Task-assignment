@@ -5,21 +5,29 @@ function EditUser({ user, onSave, onClose }) {
   const [email, setEmail] = useState(user.email)
   const [role, setRole] = useState(user.role)
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    setError('')
 
     if (!name.trim() || !email.trim()) {
       setError('Name and email are required.')
       return
     }
 
-    onSave({
-      ...user,
-      name: name.trim(),
-      email: email.trim(),
-      role,
-    })
+    setSaving(true)
+    try {
+      await onSave({
+        ...user,
+        name: name.trim(),
+        email: email.trim(),
+        role,
+      })
+    } catch (err) {
+      setError(err.message || 'Could not update user.')
+      setSaving(false)
+    }
   }
 
   return (
@@ -68,11 +76,11 @@ function EditUser({ user, onSave, onClose }) {
           </div>
 
           <div className="modal-actions">
-            <button type="button" className="secondary-btn" onClick={onClose}>
+            <button type="button" className="secondary-btn" onClick={onClose} disabled={saving}>
               Cancel
             </button>
-            <button type="submit" className="primary-btn">
-              Save User
+            <button type="submit" className="primary-btn" disabled={saving}>
+              {saving ? 'Saving...' : 'Save User'}
             </button>
           </div>
         </form>

@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
+import { auditApi, tasksApi, usersApi } from '../../services/api'
 import Sidebar from '../../components/sidebar/Sidebar'
 import Navbar from '../../components/navbar/Navbar'
 import Pagination from '../../components/pagination/Pagination'
@@ -8,24 +10,8 @@ import EditTask from '../task/EditTask'
 import DeleteTask from '../task/DeleteTask'
 import EditUser from '../user/EditUser'
 import DeleteUser from '../user/DeleteUser'
+import LogoutConfirmModal from '../../components/LogoutConfirmModal'
 import '../../css/Dashboard.css'
-
-const INITIAL_USERS = [
-  { id: 1, name: 'Siddhi Gujar', email: 'siddhi@taskflow.com', role: 'Admin' },
-  { id: 2, name: 'Aarav Patel', email: 'aarav@taskflow.com', role: 'User' },
-  { id: 3, name: 'Priya Sharma', email: 'priya@taskflow.com', role: 'User' },
-  { id: 4, name: 'Rohan Verma', email: 'rohan@taskflow.com', role: 'User' },
-  { id: 5, name: 'Neha Kulkarni', email: 'neha@taskflow.com', role: 'User' },
-]
-
-const INITIAL_TASKS = [
-  { id: 1, title: 'Design Auth Pages', description: 'Responsive Sign In & Sign Up UI', priority: 'High', status: 'Completed', dueDate: '2026-12-18', owner: 'Siddhi Gujar' },
-  { id: 2, title: 'Setup Database', description: 'Create users and tasks tables', priority: 'Medium', status: 'In Progress', dueDate: '2026-12-20', owner: 'Aarav Patel' },
-  { id: 3, title: 'Write Unit Tests', description: 'Test form validation cases', priority: 'Low', status: 'To Do', dueDate: '2026-12-22', owner: 'Priya Sharma' },
-  { id: 4, title: 'Review Sprint', description: 'Check weekly team progress', priority: 'High', status: 'To Do', dueDate: '2026-12-25', owner: 'Siddhi Gujar' },
-  { id: 5, title: 'Task Filter UI', description: 'Search and status filter bar', priority: 'Medium', status: 'Completed', dueDate: '2026-12-26', owner: 'Rohan Verma' },
-  { id: 6, title: 'Mobile QA Check', description: 'Verify sidebar and table on mobile', priority: 'Medium', status: 'To Do', dueDate: '2026-12-28', owner: 'Neha Kulkarni' },
-]
 
 const ITEMS_PER_PAGE = 4
 
@@ -50,11 +36,14 @@ function Icon({ name, size = 18 }) {
 
 function Dashboard() {
   const navigate = useNavigate()
+  const { user: currentUser, isAdmin, signOut } = useAuth()
 
-  // Main data state
-  const [users, setUsers] = useState(INITIAL_USERS)
-  const [userIndex, setUserIndex] = useState(0)
-  const [tasks, setTasks] = useState(INITIAL_TASKS)
+  // Remote data state
+  const [users, setUsers] = useState([])
+  const [tasks, setTasks] = useState([])
+  const [auditLogs, setAuditLogs] = useState([])
+  const [loadingData, setLoadingData] = useState(true)
+  const [apiError, setApiError] = useState('')
 
   // UI state
   const [activeNav, setActiveNav] = useState('Dashboard')
@@ -63,6 +52,7 @@ function Dashboard() {
   const [statusFilter, setStatusFilter] = useState('All')
   const [taskPage, setTaskPage] = useState(1)
   const [userPage, setUserPage] = useState(1)
+  const [logPage, setLogPage] = useState(1)
 
   // Modal state
   const [showAddTask, setShowAddTask] = useState(false)
@@ -70,82 +60,126 @@ function Dashboard() {
   const [deletingTask, setDeletingTask] = useState(null)
   const [editingUser, setEditingUser] = useState(null)
   const [deletingUser, setDeletingUser] = useState(null)
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
 
-  const currentUser = users[userIndex] || users[0]
-  const isAdmin = currentUser.role === 'Admin'
+  const loadDashboardData = useCallback(async () => {
+    setLoadingData(true)
+    setApiError('')
+    try {
+      const scope = isAdmin && activeNav !== 'My Tasks' ? 'all' : 'mine'
+      const taskRes = await tasksApi.list(scope)
+      setTasks(taskRes.data?.tasks || [])
 
-  // 1. Role-based task list (Admin sees all except in My Tasks; User sees only own tasks)
-  const visibleTasks = tasks.filter(
-    (task) => (isAdmin && activeNav !== 'My Tasks') || task.owner === currentUser.name,
-  )
+      if (isAdmin) {
+        const [userRes, logRes] = await Promise.all([usersApi.list(), auditApi.list()])
+        setUsers(userRes.data?.users || [])
+        setAuditLogs(logRes.data?.logs || [])
+      }
+    } catch (err) {
+      setApiError(err.message || 'Failed to load workspace data.')
+    } finally {
+      setLoadingData(false)
+    }
+  }, [isAdmin, activeNav])
 
-  // 2. Apply search and status filter
-  const filteredTasks = visibleTasks.filter((task) => {
+  useEffect(() => {
+    loadDashboardData()
+  }, [loadDashboardData])
+
+  // Apply search and status filter
+  const filteredTasks = tasks.filter((task) => {
     const text = search.toLowerCase()
     const matchText =
       task.title.toLowerCase().includes(text) ||
-      task.description.toLowerCase().includes(text)
+      (task.description || '').toLowerCase().includes(text)
     const matchStatus = statusFilter === 'All' || task.status === statusFilter
     return matchText && matchStatus
   })
 
-  // 3. Slice records for current page
+  // Slice records for current page
   const pageTasks = filteredTasks.slice((taskPage - 1) * ITEMS_PER_PAGE, taskPage * ITEMS_PER_PAGE)
   const pageUsers = users.slice((userPage - 1) * ITEMS_PER_PAGE, userPage * ITEMS_PER_PAGE)
+  const pageLogs = auditLogs.slice((logPage - 1) * ITEMS_PER_PAGE, logPage * ITEMS_PER_PAGE)
 
-  // 4. Summary card counts
+  // Summary card counts
   const summaryCards = [
-    { label: 'Total Tasks', count: visibleTasks.length, type: 'total' },
-    { label: 'To Do', count: visibleTasks.filter((t) => t.status === 'To Do').length, type: 'todo' },
-    { label: 'In Progress', count: visibleTasks.filter((t) => t.status === 'In Progress').length, type: 'progress' },
-    { label: 'Completed', count: visibleTasks.filter((t) => t.status === 'Completed').length, type: 'completed' },
+    { label: 'Total Tasks', count: tasks.length, type: 'total' },
+    { label: 'To Do', count: tasks.filter((t) => t.status === 'To Do').length, type: 'todo' },
+    { label: 'In Progress', count: tasks.filter((t) => t.status === 'In Progress').length, type: 'progress' },
+    { label: 'Completed', count: tasks.filter((t) => t.status === 'Completed').length, type: 'completed' },
   ]
 
-  // 5. Role switch handler
-  const handleRoleChange = (index) => {
-    setUserIndex(index)
-    setTaskPage(1)
-    if (users[index].role !== 'Admin' && (activeNav === 'All Tasks' || activeNav === 'All Users')) {
-      setActiveNav('Dashboard')
-    }
-  }
-
-  // 6. Task CRUD handlers
-  const handleAddTask = (newTask) => {
-    setTasks([newTask, ...tasks])
+  // Task CRUD handlers
+  const handleAddTask = async (payload) => {
+    await tasksApi.create(payload)
     setTaskPage(1)
     setShowAddTask(false)
+    await loadDashboardData()
   }
 
-  const handleSaveTask = (updatedTask) => {
-    setTasks(tasks.map((t) => (t.id === updatedTask.id ? updatedTask : t)))
+  const handleSaveTask = async (id, payload) => {
+    await tasksApi.update(id, payload)
     setEditingTask(null)
+    await loadDashboardData()
   }
 
-  const handleDeleteTask = (id) => {
-    setTasks(tasks.filter((t) => t.id !== id))
-    setDeletingTask(null)
-    if (pageTasks.length === 1 && taskPage > 1) setTaskPage(taskPage - 1)
-  }
-
-  const handleStatusChange = (id, status) => {
-    setTasks(tasks.map((t) => (t.id === id ? { ...t, status } : t)))
-  }
-
-  // 7. User CRUD handlers (Admin only)
-  const handleSaveUser = (updatedUser) => {
-    const oldUser = users.find((u) => u.id === updatedUser.id)
-    setUsers(users.map((u) => (u.id === updatedUser.id ? updatedUser : u)))
-    if (oldUser && oldUser.name !== updatedUser.name) {
-      setTasks(tasks.map((t) => (t.owner === oldUser.name ? { ...t, owner: updatedUser.name } : t)))
+  const handleDeleteTask = async (id) => {
+    try {
+      await tasksApi.remove(id)
+      setDeletingTask(null)
+      if (pageTasks.length === 1 && taskPage > 1) setTaskPage(taskPage - 1)
+      await loadDashboardData()
+    } catch (err) {
+      setApiError(err.message || 'Could not delete task.')
+      setDeletingTask(null)
     }
-    setEditingUser(null)
   }
 
-  const handleDeleteUser = (id) => {
-    setUsers(users.filter((u) => u.id !== id))
-    setDeletingUser(null)
-    if (pageUsers.length === 1 && userPage > 1) setUserPage(userPage - 1)
+  const handleStatusChange = async (id, status) => {
+    try {
+      const res = await tasksApi.updateStatus(id, status)
+      const updated = res.data?.task
+      if (updated) {
+        setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)))
+      }
+    } catch (err) {
+      setApiError(err.message || 'Could not update status.')
+    }
+  }
+
+  // User CRUD handlers (Admin only)
+  const handleSaveUser = async (updatedUser) => {
+    await usersApi.update(updatedUser.id, {
+      name: updatedUser.name,
+      email: updatedUser.email,
+      role: updatedUser.role,
+    })
+    setEditingUser(null)
+    await loadDashboardData()
+  }
+
+  const handleDeleteUser = async (id) => {
+    try {
+      await usersApi.remove(id)
+      setDeletingUser(null)
+      if (pageUsers.length === 1 && userPage > 1) setUserPage(userPage - 1)
+      await loadDashboardData()
+    } catch (err) {
+      setApiError(err.message || 'Could not delete user.')
+      setDeletingUser(null)
+    }
+  }
+
+  const handleLogout = async () => {
+    setLoggingOut(true)
+    try {
+      await signOut()
+      navigate('/signin', { replace: true })
+    } finally {
+      setLoggingOut(false)
+      setShowLogoutConfirm(false)
+    }
   }
 
   return (
@@ -157,19 +191,21 @@ function Dashboard() {
         onSelectTab={(tab) => {
           setActiveNav(tab)
           setTaskPage(1)
+          setUserPage(1)
+          setLogPage(1)
           setSidebarOpen(false)
         }}
         onClose={() => setSidebarOpen(false)}
-        onLogout={() => navigate('/signin')}
+        onLogout={() => {
+          setSidebarOpen(false)
+          setShowLogoutConfirm(true)
+        }}
       />
 
       <div className="main-area">
         <Navbar
           title={activeNav}
-          users={users}
-          userIndex={userIndex}
           currentUser={currentUser}
-          onRoleChange={handleRoleChange}
           onOpenMenu={() => setSidebarOpen(true)}
         />
 
@@ -180,6 +216,8 @@ function Dashboard() {
               <span>Admin Access: Manage all team users and tasks across the workspace.</span>
             </div>
           )}
+
+          {apiError && <div className="msg-error">{apiError}</div>}
 
           {isAdmin && activeNav === 'All Users' ? (
             <div className="table-card">
@@ -196,26 +234,30 @@ function Dashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {pageUsers.map((user) => {
-                      const userTasks = tasks.filter((t) => t.owner === user.name)
-                      const doneCount = userTasks.filter((t) => t.status === 'Completed').length
-                      return (
+                    {pageUsers.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="empty-state">
+                          {loadingData ? 'Loading users...' : 'No users found.'}
+                        </td>
+                      </tr>
+                    ) : (
+                      pageUsers.map((user) => (
                         <tr key={user.id}>
-                          <td>
+                          <td data-label="User">
                             <div className="user-row-cell">
                               <span className="user-avatar">{user.name.charAt(0)}</span>
                               <span className="task-title-cell">{user.name}</span>
                             </div>
                           </td>
-                          <td>{user.email}</td>
-                          <td>
+                          <td data-label="Email">{user.email}</td>
+                          <td data-label="Role">
                             <span className={`role-badge role-badge--${user.role.toLowerCase()}`}>
                               {user.role}
                             </span>
                           </td>
-                          <td>{userTasks.length}</td>
-                          <td>{doneCount}</td>
-                          <td>
+                          <td data-label="Tasks">{user.totalTasks}</td>
+                          <td data-label="Completed">{user.completedTasks}</td>
+                          <td data-label="Actions">
                             <div className="action-group">
                               <button type="button" className="edit-btn" onClick={() => setEditingUser(user)}>
                                 <Icon name="edit" size={14} /> Edit
@@ -226,8 +268,8 @@ function Dashboard() {
                             </div>
                           </td>
                         </tr>
-                      )
-                    })}
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -237,6 +279,51 @@ function Dashboard() {
                 totalItems={users.length}
                 itemsPerPage={ITEMS_PER_PAGE}
                 onPageChange={setUserPage}
+              />
+            </div>
+          ) : isAdmin && activeNav === 'Audit Logs' ? (
+            <div className="table-card">
+              <div className="table-scroll">
+                <table className="task-table">
+                  <thead>
+                    <tr>
+                      <th>Admin</th>
+                      <th>Action</th>
+                      <th>Target</th>
+                      <th>Details</th>
+                      <th>Time</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pageLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="empty-state">
+                          {loadingData ? 'Loading audit logs...' : 'No admin actions recorded yet.'}
+                        </td>
+                      </tr>
+                    ) : (
+                      pageLogs.map((log) => (
+                        <tr key={log.id}>
+                          <td data-label="Admin" className="task-title-cell">{log.adminName}</td>
+                          <td data-label="Action">{log.action}</td>
+                          <td data-label="Target">
+                            {log.targetType}
+                            {log.targetId ? ` #${log.targetId}` : ''}
+                          </td>
+                          <td data-label="Details" className="task-desc-cell">{log.details}</td>
+                          <td data-label="Time">{log.createdAt}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                currentPage={logPage}
+                totalItems={auditLogs.length}
+                itemsPerPage={ITEMS_PER_PAGE}
+                onPageChange={setLogPage}
               />
             </div>
           ) : (
@@ -311,20 +398,20 @@ function Dashboard() {
                       {pageTasks.length === 0 ? (
                         <tr>
                           <td colSpan={isAdmin ? 7 : 6} className="empty-state">
-                            No tasks found.
+                            {loadingData ? 'Loading tasks...' : 'No tasks found.'}
                           </td>
                         </tr>
                       ) : (
                         pageTasks.map((task) => (
                           <tr key={task.id}>
-                            <td className="task-title-cell">{task.title}</td>
-                            <td className="task-desc-cell">{task.description || '-'}</td>
-                            <td>
+                            <td data-label="Title" className="task-title-cell">{task.title}</td>
+                            <td data-label="Description" className="task-desc-cell">{task.description || '-'}</td>
+                            <td data-label="Priority">
                               <span className={`priority-badge priority-${task.priority.toLowerCase()}`}>
                                 {task.priority}
                               </span>
                             </td>
-                            <td>
+                            <td data-label="Status">
                               <select
                                 className="status-select"
                                 value={task.status}
@@ -335,9 +422,9 @@ function Dashboard() {
                                 <option value="Completed">Completed</option>
                               </select>
                             </td>
-                            <td>{task.dueDate}</td>
-                            {isAdmin && <td>{task.owner}</td>}
-                            <td>
+                            <td data-label="Due Date">{task.dueDate}</td>
+                            {isAdmin && <td data-label="Owner">{task.owner}</td>}
+                            <td data-label="Actions">
                               <div className="action-group">
                                 <button type="button" className="edit-btn" onClick={() => setEditingTask(task)}>
                                   <Icon name="edit" size={14} /> Edit
@@ -370,7 +457,7 @@ function Dashboard() {
         <AddTask
           isAdmin={isAdmin}
           users={users}
-          currentUserName={currentUser.name}
+          currentUserId={currentUser.id}
           onAdd={handleAddTask}
           onClose={() => setShowAddTask(false)}
         />
@@ -408,6 +495,14 @@ function Dashboard() {
           isCurrentUser={deletingUser.id === currentUser.id}
           onConfirm={handleDeleteUser}
           onClose={() => setDeletingUser(null)}
+        />
+      )}
+
+      {showLogoutConfirm && (
+        <LogoutConfirmModal
+          loading={loggingOut}
+          onConfirm={handleLogout}
+          onClose={() => setShowLogoutConfirm(false)}
         />
       )}
     </div>

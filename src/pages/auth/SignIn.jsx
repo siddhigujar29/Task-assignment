@@ -1,15 +1,19 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
 import '../../css/SignIn.css'
 
 function SignIn() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const { signIn } = useAuth()
+
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [rememberMe, setRememberMe] = useState(false)
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
+  const [success, setSuccess] = useState(location.state?.message || '')
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (e) => {
@@ -28,11 +32,14 @@ function SignIn() {
     }
 
     setLoading(true)
-    // API-ready for PHP backend (e.g. fetch('/api/signin.php', { method: 'POST', ... }))
-    await new Promise((resolve) => setTimeout(resolve, 800))
-    setLoading(false)
-    setSuccess('Signed in successfully!')
-    navigate('/dashboard')
+    try {
+      await signIn(email.trim(), password, rememberMe)
+      navigate('/dashboard', { replace: true })
+    } catch (err) {
+      setError(err.message || 'Unable to sign in. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -112,13 +119,9 @@ function SignIn() {
                 Remember me
               </label>
 
-              <button
-                type="button"
-                className="forgot-link"
-                onClick={() => setSuccess('Password reset link feature coming soon.')}
-              >
+              <Link to="/forgot-password" className="forgot-link">
                 Forgot Password?
-              </button>
+              </Link>
             </div>
 
             <button type="submit" className="submit-btn" disabled={loading}>

@@ -1,6 +1,6 @@
 import '../../css/Navbar.css'
 
-function Navbar({ title, users, userIndex, currentUser, onRoleChange, onOpenMenu }) {
+function Navbar({ title, currentUser, onOpenMenu }) {
   return (
     <header className="topbar">
       <div className="topbar-left">
@@ -16,24 +16,11 @@ function Navbar({ title, users, userIndex, currentUser, onRoleChange, onOpenMenu
       </div>
 
       <div className="topbar-right">
-        <select
-          className="role-switch"
-          value={userIndex}
-          onChange={(e) => onRoleChange(Number(e.target.value))}
-          aria-label="Switch demo role"
-        >
-          {users.slice(0, 2).map((user, index) => (
-            <option key={user.id} value={index}>
-              Demo Role: {user.role}
-            </option>
-          ))}
-        </select>
-
         <div className="user-profile">
-          <span className="user-avatar">{currentUser.name.charAt(0)}</span>
+          <span className="user-avatar">{currentUser?.name?.charAt(0) || 'U'}</span>
           <div>
-            <p className="user-name">{currentUser.name}</p>
-            <p className="user-role">{currentUser.role}</p>
+            <p className="user-name">{currentUser?.name || ''}</p>
+            <p className="user-role">{currentUser?.role || ''}</p>
           </div>
         </div>
       </div>
