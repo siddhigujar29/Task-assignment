@@ -145,10 +145,8 @@ class AuthController extends BaseApiController
             $rawToken = bin2hex(random_bytes(24));
             (new PasswordResetModel())->createResetToken((int) $user['id'], $rawToken, $this->authConfig->resetTtl);
 
-            if (ENVIRONMENT !== 'production') {
-                $data['resetToken'] = $rawToken;
-                $data['expiresIn'] = $this->authConfig->resetTtl;
-            }
+            $data['resetToken'] = $rawToken;
+            $data['expiresIn']  = $this->authConfig->resetTtl;
         }
 
         return $this->respondSuccess(
