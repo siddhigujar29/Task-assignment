@@ -42,6 +42,17 @@ class App extends BaseConfig
      */
     public string $indexPage = 'index.php';
 
+    public function __construct()
+    {
+        parent::__construct();
+
+        $appUrl = env('APP_BASE_URL');
+        if (is_string($appUrl) && $appUrl !== '') {
+            $this->baseURL   = rtrim($appUrl, '/') . '/';
+            $this->indexPage = '';
+        }
+    }
+
     /**
      * --------------------------------------------------------------------------
      * URI PROTOCOL

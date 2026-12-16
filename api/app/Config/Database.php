@@ -36,8 +36,8 @@ class Database extends Config
         'DBPrefix'     => '',
         'pConnect'     => false,
         'DBDebug'      => true,
-        'charset'      => 'utf8',
-        'DBCollat'     => 'utf8_general_ci',
+        'charset'      => 'utf8mb4',
+        'DBCollat'     => 'utf8mb4_unicode_ci',
         'swapPre'      => '',
         'encrypt'      => false,
         'compress'     => false,
@@ -78,6 +78,16 @@ class Database extends Config
     public function __construct()
     {
         parent::__construct();
+
+        // Allow standard cloud environment variables (e.g., Render + Aiven MySQL).
+        if (env('DB_HOST')) {
+            $this->default['hostname'] = (string) env('DB_HOST');
+            $this->default['database'] = (string) env('DB_NAME', 'taskflow_db');
+            $this->default['username'] = (string) env('DB_USER', 'root');
+            $this->default['password'] = (string) env('DB_PASS', '');
+            $this->default['port']     = (int) env('DB_PORT', 3306);
+            $this->default['encrypt']  = (bool) env('DB_SSL', false);
+        }
 
         // Ensure that we always set the database group to 'tests' if
         // we are currently running an automated test suite, so that

@@ -33,9 +33,10 @@ class CorsFilter implements FilterInterface
     private function applyHeaders(RequestInterface $request, ResponseInterface $response): void
     {
         $origin  = $request->getHeaderLine('Origin');
+        $rawList = (string) (env('CORS_ALLOWED_ORIGINS') ?? env('cors.allowedOrigins', 'http://localhost:5173'));
         $allowed = array_values(array_filter(array_map(
-            'trim',
-            explode(',', (string) env('cors.allowedOrigins', 'http://localhost:5173'))
+            static fn ($item) => rtrim(trim($item), '/'),
+            explode(',', $rawList)
         )));
 
         if ($origin !== '' && in_array($origin, $allowed, true)) {

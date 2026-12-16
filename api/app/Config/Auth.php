@@ -5,7 +5,7 @@ namespace Config;
 use CodeIgniter\Config\BaseConfig;
 
 /**
- * Authentication and JWT configuration loaded from .env.
+ * Authentication and JWT configuration loaded from environment variables.
  */
 class Auth extends BaseConfig
 {
@@ -22,10 +22,9 @@ class Auth extends BaseConfig
     {
         parent::__construct();
 
-        $this->jwtSecret  = (string) env('jwt.secret', '');
-        $this->accessTtl  = (int) env('jwt.accessTtl', 900);
-        $this->refreshTtl = (int) env('jwt.refreshTtl', 604800);
-        $this->resetTtl   = (int) env('auth.resetTtl', 900);
+        $this->jwtSecret  = (string) (env('JWT_SECRET') ?? env('jwt.secret', ''));
+        $this->accessTtl  = (int) (env('JWT_ACCESS_TTL') ?? env('jwt.accessTtl', 900));
+        $this->refreshTtl = (int) (env('JWT_REFRESH_TTL') ?? env('jwt.refreshTtl', 604800));
+        $this->resetTtl   = (int) (env('AUTH_RESET_TTL') ?? env('auth.resetTtl', 900));
     }
 }
-
