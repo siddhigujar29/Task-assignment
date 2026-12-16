@@ -67,11 +67,37 @@ TaskFlow is a task management web app built with **React**, **CodeIgniter 4 (PHP
 
 ---
 
-## Extra Docs & Live Hosting
+## Live Deployment (What We Used)
 
-- **Database Details:** 
-Read [api/DATABASE_DESIGN.md](api/DATABASE_DESIGN.md) for the table diagram and `EXPLAIN` query checks.
-- **Live Hosting Setup:**
-  - **React UI:** Deployed on **Vercel** (`VITE_API_URL` points to the live API).
-  - **PHP API (`api/`):** Deployed on **Render** using `api/Dockerfile`.
-  - **MySQL Database:** Hosted on a MySQL server (like **Filess.io**) using `api/database.sql`.
+This project is deployed across three free services:
+
+- **Frontend (React + Vite) on Vercel:** https://task-assignment-smoky.vercel.app
+
+- **Backend API (CodeIgniter 4 + PHP 8.2) on Render:** https://task-assignment-hnba.onrender.com
+
+- **MySQL 8 Database on Filess.io:** `taskflow_db_journeylot`
+
+### 1. Database — Filess.io (MySQL 8)
+- Created a free shared **MySQL 8** database on **Filess.io** (`panel.filess.io`).
+- Opened the **Web Client** (`client.filess.io`) and ran the SQL script to create all tables (`roles`, `users`, `tasks`, `refresh_tokens`, `password_resets`, `audit_logs`) and sample records.
+
+### 2. Backend API — Render (Docker Web Service)
+- Connected the GitHub repository to **Render** as a **Web Service**:
+  - **Root Directory:** `api`
+  - **Language / Runtime:** `Docker` (uses [api/Dockerfile](api/Dockerfile) with `php:8.2-apache`, `intl`, `mysqli`, `pdo_mysql`, and `mod_rewrite`)
+  - **Instance Type:** `Free`
+- Added these **Environment Variables** inside Render (so passwords and keys stay private):
+  - `CI_ENVIRONMENT`: `production`
+  - `APP_BASE_URL`: `https://task-assignment-hnba.onrender.com/`
+  - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_SSL`: connection details from Filess.io (`DB_SSL` set to `false`)
+  - `JWT_SECRET`: random secret string used to sign JWT login tokens
+  - `CORS_ALLOWED_ORIGINS`: `https://task-assignment-smoky.vercel.app`
+
+### 3. Frontend — Vercel
+- Added [.vercelignore](.vercelignore) so Vercel ignores the PHP `api/` folder during frontend builds.
+- Added [vercel.json](vercel.json) so refreshing routes like `/signin`, `/signup`, or `/dashboard` works without a 404 error.
+- Added this Environment Variable in **Vercel -> Settings -> Environment Variables** (Type: `Config`):
+  - `VITE_API_URL`: `https://task-assignment-hnba.onrender.com/api`
+- Redeployed the app on Vercel so the live React site talks to the live Render API.
+
+
